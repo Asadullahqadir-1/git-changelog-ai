@@ -1,0 +1,35 @@
+# Git Changelog AI
+
+Turns git history into release notes people can read, without losing a single commit.
+
+Runs on your own computer with a free local model. No API key, no paid service.
+
+## Set up
+
+Install [Ollama](https://ollama.com) and Python 3.11 or newer, then:
+
+```
+ollama create local-ai -f Modelfile
+pip install -r requirements.txt
+```
+
+## Use it
+
+```
+python changelog.py v1.0 v1.1
+python changelog.py v1.1          # up to now
+```
+
+## How it works
+
+1. Commits are read from git between two points.
+2. Commits written as `feat:` or `fix:` are sorted by code, with no AI needed.
+3. The model sorts and rewrites only the unclear ones.
+4. Code checks that every commit is included. If the model skips one, its original text is used.
+
+## Limits
+
+- It knows only what the commit message says. "Fixed stuff" cannot become a useful note.
+- Read it before publishing, especially anything under breaking changes.
+- The automated tests (`pytest`) use a stand-in for the model. Answer quality with a real model
+  has not been measured.
