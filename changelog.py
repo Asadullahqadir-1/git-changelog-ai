@@ -24,13 +24,26 @@ class Entries(BaseModel):
 
 
 def read_commits(start: str, end: str) -> list[tuple[str, str]]:
+    """Return the short hash and subject of each commit. A breaking change is marked with "!"."""
     if start.startswith("-") or end.startswith("-"):
         raise ValueError("Give tag, branch or commit names.")
-    result = subprocess.run(["git", "log", "--no-merges", "--format=%h%x09%s", f"{start}..{end}", "--"],
+    result = subprocess.run(["git", "log", "--no-merges", "-z", "--format=%h%x01%s%x01%b", f"{start}..{end}", "--"],
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError((result.stderr.strip() or "git failed").splitlines()[0])
-    return [tuple(line.split("\t", 1)) for line in result.stdout.splitlines()]
+    commits = []
+    for record in filter(None, result.stdout.split("\0")):
+        name, subject, body = record.split("\x01", 2)
+        commits.append((name, mark_breaking(subject, body)))
+    return commits
+
+
+def mark_breaking(subject: str, body: str) -> str:
+    """The standard also allows a "BREAKING CHANGE:" line in the message body. Move that mark to the subject."""
+    m = re.match(r"(\w+(?:\([^)]*\))?):", subject)
+    if m and re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE):
+        return subject[:m.end() - 1] + "!" + subject[m.end() - 1:]
+    return subject
 
 
 def from_prefix(subject: str) -> tuple[str, str] | None:
