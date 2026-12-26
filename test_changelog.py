@@ -46,3 +46,27 @@ def test_breaking_change_in_the_message_body(tmp_path, monkeypatch):
     git("commit", "--allow-empty", "-m", "feat(api): new\tlogin", "-m", "Details.\n\nBREAKING CHANGE: old tokens stop working")
     git("commit", "--allow-empty", "-m", "fix: typo", "-m", "This is no BREAKING CHANGE: really")
     assert [s for _, s in changelog.read_commits("v1", "HEAD")] == ["fix: typo", "feat(api)!: new\tlogin"]
+
+
+def test_a_commit_and_its_revert_are_both_left_out(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com", *args], check=True, capture_output=True)
+
+    def commit(text):
+        (tmp_path / "a.txt").write_text(text)
+        git("add", ".")
+        git("commit", "-m", f"feat: {text}")
+    git("init")
+    commit("start")
+    git("tag", "v1")
+    commit("dark mode")
+    git("revert", "--no-edit", "HEAD")
+    commit("search")
+    assert [s for _, s in read_commits("v1", "HEAD")] == ["feat: search"]
+    git("tag", "v2")
+    git("revert", "--no-edit", "HEAD")
+    assert len(read_commits("v2", "HEAD")) == 1  # undoes something that was already released
+    git("revert", "--no-edit", "HEAD")
+    assert [s for _, s in read_commits("v1", "HEAD")] == ["feat: search"]

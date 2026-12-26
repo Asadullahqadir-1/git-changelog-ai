@@ -27,15 +27,17 @@ def read_commits(start: str, end: str) -> list[tuple[str, str]]:
     """Return the short hash and subject of each commit. A breaking change is marked with "!"."""
     if start.startswith("-") or end.startswith("-"):
         raise ValueError("Give tag, branch or commit names.")
-    result = subprocess.run(["git", "log", "--no-merges", "-z", "--format=%h%x01%s%x01%b", f"{start}..{end}", "--"],
+    result = subprocess.run(["git", "log", "--no-merges", "-z", "--format=%H%x01%h%x01%s%x01%b", f"{start}..{end}", "--"],
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError((result.stderr.strip() or "git failed").splitlines()[0])
-    commits = []
-    for record in filter(None, result.stdout.split("\0")):
-        name, subject, body = record.split("\x01", 2)
-        commits.append((name, mark_breaking(subject, body)))
-    return commits
+    records = [record.split("\x01", 3) for record in result.stdout.split("\0") if record]
+    present, cancelled = {full for full, *_ in records}, set()
+    for full, _, _, body in records:  # newest first, so reverting a revert brings the first commit back
+        undone = re.search(r"^This reverts commit ([0-9a-f]{40})", body, re.MULTILINE)
+        if undone and undone[1] in present and full not in cancelled:
+            cancelled |= {full, undone[1]}
+    return [(name, mark_breaking(subject, body)) for full, name, subject, body in records if full not in cancelled]
 
 
 def mark_breaking(subject: str, body: str) -> str:
