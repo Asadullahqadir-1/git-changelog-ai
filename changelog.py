@@ -1,7 +1,10 @@
-"""Usage: python changelog.py FROM [TO]      for example: python changelog.py v1.0 v1.1"""
+"""Usage: python changelog.py FROM [TO]      for example: python changelog.py v1.0 v1.1
+Add --save CHANGELOG.md to put the new part at the top of that file."""
+import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
@@ -81,14 +84,37 @@ def write_changelog(commits: list[tuple[str, str]], title: str) -> str:
     return "\n".join(lines)
 
 
+def add_to(old: str, new: str) -> str:
+    """Put the new part above the older versions, below any title and introduction."""
+    if not old.strip():
+        return f"# Changelog\n\n{new}\n"
+    first = re.search(r"^## ", old, re.MULTILINE)
+    at = first.start() if first else len(old)
+    return f"{old[:at].rstrip()}\n\n{new}\n\n{old[at:]}".strip() + "\n"
+
+
 def main():
-    if len(sys.argv) not in (2, 3):
+    args, output = sys.argv[1:], None
+    if len(args) > 2 and args[-2] == "--save":
+        args, output = args[:-2], Path(args[-1])
+    if len(args) not in (1, 2):
         sys.exit(__doc__)
-    start, end = sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else "HEAD"
+    start, end = args[0], args[1] if len(args) == 2 else "HEAD"
     commits = read_commits(start, end)
     if not commits:
         raise ValueError("There are no commits in that range.")
-    print(write_changelog(commits, end if end != "HEAD" else f"Changes since {start}"))
+    title = end if end != "HEAD" else f"Changes since {start}"
+    old = output.read_text(encoding="utf-8") if output and output.exists() else ""
+    if f"## {title}" in old.splitlines():
+        raise ValueError(f"{output} already has a part called {title}.")
+    text = write_changelog(commits, title)
+    if output:
+        new = output.with_suffix(".tmp")
+        new.write_text(add_to(old, text), encoding="utf-8")
+        os.replace(new, output)
+        print(f"Added {title} to {output}. Read it before you publish.")
+    else:
+        print(text)
 
 
 if __name__ == "__main__":

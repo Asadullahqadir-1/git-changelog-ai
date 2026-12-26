@@ -70,3 +70,20 @@ def test_a_commit_and_its_revert_are_both_left_out(tmp_path, monkeypatch):
     assert len(read_commits("v2", "HEAD")) == 1  # undoes something that was already released
     git("revert", "--no-edit", "HEAD")
     assert [s for _, s in read_commits("v1", "HEAD")] == ["feat: search"]
+
+
+def test_new_version_goes_above_the_older_ones():
+    first = changelog.add_to("", "## v1\n\n- one")
+    assert first == "# Changelog\n\n## v1\n\n- one\n"
+    assert changelog.add_to(first, "## v2\n\n- two") == "# Changelog\n\n## v2\n\n- two\n\n## v1\n\n- one\n"
+    assert changelog.add_to("# Notes\n\nHello\n", "## v1") == "# Notes\n\nHello\n\n## v1\n"
+
+
+def test_save_adds_a_version_only_once(tmp_path, monkeypatch):
+    output = tmp_path / "CHANGELOG.md"
+    monkeypatch.setattr(changelog, "read_commits", lambda *a: [("a1", "feat: dark mode")])
+    monkeypatch.setattr("sys.argv", ["changelog.py", "v1", "v2", "--save", str(output)])
+    changelog.main()
+    assert "- Dark mode (a1)" in output.read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="already has"):
+        changelog.main()
