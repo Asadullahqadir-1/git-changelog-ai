@@ -1,5 +1,6 @@
 """Usage: python changelog.py FROM [TO]      for example: python changelog.py v1.0 v1.1
-Add --save CHANGELOG.md to put the new part at the top of that file."""
+Add --save CHANGELOG.md to put the new part at the top of that file.
+Add --no-ai to sort by prefixes such as "feat:" and "fix:" only, without a model."""
 import os
 import re
 import subprocess
@@ -59,7 +60,7 @@ def from_prefix(subject: str) -> tuple[str, str] | None:
     return ("breaking" if m[2] else PREFIXES[m[1].lower()]), m[3][0].upper() + m[3][1:]
 
 
-def write_changelog(commits: list[tuple[str, str]], title: str) -> str:
+def write_changelog(commits: list[tuple[str, str]], title: str, ai: bool = True) -> str:
     entries: dict[int, tuple[str, str]] = {}
     unclear = []
     for i, (_, subject) in enumerate(commits):
@@ -68,7 +69,7 @@ def write_changelog(commits: list[tuple[str, str]], title: str) -> str:
             entries[i] = known
         else:
             unclear.append(i)
-    for start in range(0, len(unclear), 30):
+    for start in range(0, len(unclear) if ai else 0, 30):
         batch = unclear[start:start + 30]
         listing = "\n".join(f"{i}: {commits[i][1]}" for i in batch)
         reply = ask_json("Sort each commit by kind and rewrite it as one plain sentence for users. "
@@ -76,7 +77,7 @@ def write_changelog(commits: list[tuple[str, str]], title: str) -> str:
         entries.update({e.id: (e.kind, e.text.strip()) for e in reply.items if e.id in batch and e.text.strip()})
     lines = [f"## {title}"]
     for kind, heading in SECTIONS.items():
-        # A commit the model forgot keeps its original text under the last heading.
+        # A commit that nobody sorted, or that the model forgot, keeps its original text under the last heading.
         chosen = [(i, entries.get(i, ("other", commits[i][1]))) for i in range(len(commits))]
         rows = [f"- {text} ({commits[i][0]})" for i, (k, text) in chosen if k == kind]
         if rows:
@@ -94,7 +95,7 @@ def add_to(old: str, new: str) -> str:
 
 
 def main():
-    args, output = sys.argv[1:], None
+    args, output = [a for a in sys.argv[1:] if a != "--no-ai"], None
     if len(args) > 2 and args[-2] == "--save":
         args, output = args[:-2], Path(args[-1])
     if len(args) not in (1, 2):
@@ -107,7 +108,7 @@ def main():
     old = output.read_text(encoding="utf-8") if output and output.exists() else ""
     if f"## {title}" in old.splitlines():
         raise ValueError(f"{output} already has a part called {title}.")
-    text = write_changelog(commits, title)
+    text = write_changelog(commits, title, ai="--no-ai" not in sys.argv)
     if output:
         new = output.with_suffix(".tmp")
         new.write_text(add_to(old, text), encoding="utf-8")

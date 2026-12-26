@@ -87,3 +87,12 @@ def test_save_adds_a_version_only_once(tmp_path, monkeypatch):
     assert "- Dark mode (a1)" in output.read_text(encoding="utf-8")
     with pytest.raises(ValueError, match="already has"):
         changelog.main()
+
+
+def test_no_ai_sorts_by_prefix_and_never_calls_the_model(monkeypatch, capsys):
+    monkeypatch.setattr(changelog, "ask_json", lambda *a: pytest.fail("the model should not be called"))
+    monkeypatch.setattr(changelog, "read_commits", lambda *a: [("a1", "fix: crash"), ("b2", "tidy things")])
+    monkeypatch.setattr("sys.argv", ["changelog.py", "v1", "--no-ai"])
+    changelog.main()
+    out = capsys.readouterr().out
+    assert "### Fixed\n\n- Crash (a1)" in out and "### Behind the scenes\n\n- tidy things (b2)" in out
