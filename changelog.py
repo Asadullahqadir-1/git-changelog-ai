@@ -1,6 +1,7 @@
 """Usage: python changelog.py FROM [TO]      for example: python changelog.py v1.0 v1.1
 Add --save CHANGELOG.md to put the new part at the top of that file.
-Add --no-ai to sort by prefixes such as "feat:" and "fix:" only, without a model."""
+Add --no-ai to sort by prefixes such as "feat:" and "fix:" only, without a model.
+Use latest instead of FROM to start at the newest tag."""
 import os
 import re
 import subprocess
@@ -42,6 +43,15 @@ def read_commits(start: str, end: str) -> list[tuple[str, str]]:
         if undone and undone[1] in present and full not in cancelled:
             cancelled |= {full, undone[1]}
     return [(name, mark_breaking(subject, body)) for full, name, subject, body in records if full not in cancelled]
+
+
+def latest_tag(end: str) -> str:
+    """The newest tag before the end, so that "latest v1.1" does not start at v1.1 itself."""
+    for commit in (end, f"{end}^") if end != "HEAD" else (end,):
+        result = subprocess.run(["git", "describe", "--tags", "--abbrev=0", commit, "--"], capture_output=True, text=True, encoding="utf-8")
+        if result.returncode == 0 and result.stdout.strip() != end:
+            return result.stdout.strip()
+    raise ValueError("There is no earlier tag. Name a commit to start from.")
 
 
 def mark_breaking(subject: str, body: str) -> str:
@@ -101,6 +111,10 @@ def main():
     if len(args) not in (1, 2):
         sys.exit(__doc__)
     start, end = args[0], args[1] if len(args) == 2 else "HEAD"
+    if end.startswith("-"):
+        raise ValueError("Give tag, branch or commit names.")
+    if start == "latest":
+        start = latest_tag(end)
     commits = read_commits(start, end)
     if not commits:
         raise ValueError("There are no commits in that range.")

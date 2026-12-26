@@ -96,3 +96,19 @@ def test_no_ai_sorts_by_prefix_and_never_calls_the_model(monkeypatch, capsys):
     changelog.main()
     out = capsys.readouterr().out
     assert "### Fixed\n\n- Crash (a1)" in out and "### Behind the scenes\n\n- tidy things (b2)" in out
+
+
+def test_latest_finds_the_tag_before(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    def git(*command):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *command], check=True, capture_output=True)
+    git("init")
+    git("commit", "--allow-empty", "-m", "one")
+    with pytest.raises(ValueError, match="no earlier tag"):
+        changelog.latest_tag("HEAD")
+    git("tag", "v1")
+    git("commit", "--allow-empty", "-m", "two")
+    git("tag", "v2")
+    git("commit", "--allow-empty", "-m", "three")
+    assert (changelog.latest_tag("HEAD"), changelog.latest_tag("v2")) == ("v2", "v1")
