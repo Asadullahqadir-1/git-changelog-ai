@@ -112,3 +112,20 @@ def test_latest_finds_the_tag_before(tmp_path, monkeypatch):
     git("tag", "v2")
     git("commit", "--allow-empty", "-m", "three")
     assert (changelog.latest_tag("HEAD"), changelog.latest_tag("v2")) == ("v2", "v1")
+
+
+@pytest.mark.parametrize("remote", ["git@github.com:me/app.git", "https://github.com/me/app", "https://me:secret@github.com/me/app.git",
+                                    "ssh://git@github.com:22/me/app.git"])
+def test_commits_are_linked_and_passwords_are_never_shown(tmp_path, monkeypatch, remote):
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init"], check=True, capture_output=True)
+    subprocess.run(["git", "remote", "add", "origin", remote], check=True)
+    assert changelog.web_address() == "https://github.com/me/app"
+
+
+def test_links_and_folders_without_a_site(tmp_path, monkeypatch):
+    assert changelog.add_links("- Crash (a1)", [("a1", "x")], "https://h.com/m/a") == "- Crash ([a1](https://h.com/m/a/commit/a1))"
+    monkeypatch.chdir(tmp_path)
+    subprocess.run(["git", "init"], check=True, capture_output=True)
+    with pytest.raises(ValueError, match="needs a remote"):
+        changelog.web_address()
