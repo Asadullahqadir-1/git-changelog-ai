@@ -162,3 +162,8 @@ def test_people_are_thanked_but_bots_are_not(history, monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["changelog.py", "v1", "--no-ai", "--thanks"])
     changelog.main()
     assert capsys.readouterr().out.endswith("### Thanks\n\nHina, Ali\n")
+
+
+def test_internal_work_is_counted_but_not_listed():
+    text = write_changelog([("a1", "feat: search"), ("b2", "test: more tests"), ("c3", "chore: tidy")], "v2", ai=False, users=True)
+    assert text == "## v2\n\n### New\n\n- Search (a1)\n\n2 internal change(s) are not listed."

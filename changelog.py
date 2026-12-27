@@ -4,6 +4,7 @@ Add --no-ai to sort by prefixes such as "feat:" and "fix:" only, without a model
 Use latest instead of FROM to start at the newest tag.
 Add --only app to list only commits that changed that folder or file.
 Add --thanks to name everyone who took part.
+Add --users to leave out what users do not notice, such as tests and tidying.
 Add --links to link every commit to its page on GitHub, GitLab or a similar site."""
 import os
 import re
@@ -97,7 +98,7 @@ def from_prefix(subject: str) -> tuple[str, str] | None:
     return ("breaking" if m[2] else PREFIXES[m[1].lower()]), m[3][0].upper() + m[3][1:]
 
 
-def write_changelog(commits: list[tuple[str, str]], title: str, ai: bool = True) -> str:
+def write_changelog(commits: list[tuple[str, str]], title: str, ai: bool = True, users: bool = False) -> str:
     entries: dict[int, tuple[str, str]] = {}
     unclear = []
     for i, (_, subject) in enumerate(commits):
@@ -117,7 +118,10 @@ def write_changelog(commits: list[tuple[str, str]], title: str, ai: bool = True)
         # A commit that nobody sorted, or that the model forgot, keeps its original text under the last heading.
         chosen = [(i, entries.get(i, ("other", commits[i][1]))) for i in range(len(commits))]
         rows = [f"- {text} ({commits[i][0]})" for i, (k, text) in chosen if k == kind]
-        if rows:
+        if kind == "other" and users and rows:
+            # Say how many, so that a commit is never lost without a word
+            lines += ["", f"{len(rows)} internal change(s) are not listed."]
+        elif rows:
             lines += ["", f"### {heading}", "", *rows]
     return "\n".join(lines)
 
@@ -132,7 +136,7 @@ def add_to(old: str, new: str) -> str:
 
 
 def main():
-    args, output = [a for a in sys.argv[1:] if a not in ("--no-ai", "--links", "--thanks")], None
+    args, output = [a for a in sys.argv[1:] if a not in ("--no-ai", "--links", "--thanks", "--users")], None
     if len(args) > 2 and args[-2] == "--save":
         args, output = args[:-2], Path(args[-1])
     place = ""
@@ -153,7 +157,7 @@ def main():
     old = output.read_text(encoding="utf-8") if output and output.exists() else ""
     if f"## {title}" in old.splitlines():
         raise ValueError(f"{output} already has a part called {title}.")
-    text = write_changelog(commits, title, ai="--no-ai" not in sys.argv)
+    text = write_changelog(commits, title, ai="--no-ai" not in sys.argv, users="--users" in sys.argv)
     if site:
         text = add_links(text, commits, site)
     if "--thanks" in sys.argv and (names := people(start, end)):
