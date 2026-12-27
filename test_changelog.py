@@ -129,3 +129,27 @@ def test_links_and_folders_without_a_site(tmp_path, monkeypatch):
     subprocess.run(["git", "init"], check=True, capture_output=True)
     with pytest.raises(ValueError, match="needs a remote"):
         changelog.web_address()
+
+
+@pytest.fixture
+def history(tmp_path, monkeypatch):
+    """A real repository. Call it to make a commit, with an author and a file if they matter."""
+    monkeypatch.chdir(tmp_path)
+
+    def commit(message, author="Sara", file="a.txt"):
+        path = tmp_path / file
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(message)
+        subprocess.run(["git", "add", "."], check=True)
+        subprocess.run(["git", "-c", f"user.name={author}", "-c", "user.email=t@example.com", "commit", "-m", message], check=True, capture_output=True)
+    subprocess.run(["git", "init"], check=True, capture_output=True)
+    commit("start")
+    subprocess.run(["git", "tag", "v1"], check=True)
+    return commit
+
+
+def test_only_commits_in_one_folder(history):
+    history("feat: new page", file="web/page.html")
+    history("feat: new api", file="api/main.py")
+    assert [s for _, s in read_commits("v1", "HEAD", "web")] == ["feat: new page"]
+    assert len(read_commits("v1", "HEAD")) == 2

@@ -2,6 +2,7 @@
 Add --save CHANGELOG.md to put the new part at the top of that file.
 Add --no-ai to sort by prefixes such as "feat:" and "fix:" only, without a model.
 Use latest instead of FROM to start at the newest tag.
+Add --only app to list only commits that changed that folder or file.
 Add --links to link every commit to its page on GitHub, GitLab or a similar site."""
 import os
 import re
@@ -29,11 +30,11 @@ class Entries(BaseModel):
     items: list[Entry]
 
 
-def read_commits(start: str, end: str) -> list[tuple[str, str]]:
+def read_commits(start: str, end: str, place: str = "") -> list[tuple[str, str]]:
     """Return the short hash and subject of each commit. A breaking change is marked with "!"."""
     if start.startswith("-") or end.startswith("-"):
         raise ValueError("Give tag, branch or commit names.")
-    result = subprocess.run(["git", "log", "--no-merges", "-z", "--format=%H%x01%h%x01%s%x01%b", f"{start}..{end}", "--"],
+    result = subprocess.run(["git", "log", "--no-merges", "-z", "--format=%H%x01%h%x01%s%x01%b", f"{start}..{end}", "--", *([f":(top){place}"] if place else [])],
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode:
         raise RuntimeError((result.stderr.strip() or "git failed").splitlines()[0])
@@ -125,6 +126,9 @@ def main():
     args, output = [a for a in sys.argv[1:] if a not in ("--no-ai", "--links")], None
     if len(args) > 2 and args[-2] == "--save":
         args, output = args[:-2], Path(args[-1])
+    place = ""
+    if len(args) > 2 and args[-2] == "--only":
+        args, place = args[:-2], args[-1]
     if len(args) not in (1, 2):
         sys.exit(__doc__)
     start, end = args[0], args[1] if len(args) == 2 else "HEAD"
@@ -133,7 +137,7 @@ def main():
     if start == "latest":
         start = latest_tag(end)
     site = web_address() if "--links" in sys.argv else None
-    commits = read_commits(start, end)
+    commits = read_commits(start, end, place)
     if not commits:
         raise ValueError("There are no commits in that range.")
     title = end if end != "HEAD" else f"Changes since {start}"
