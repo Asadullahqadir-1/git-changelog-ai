@@ -174,3 +174,10 @@ def test_scopes_are_kept_when_asked():
     text = write_changelog(commits, "v2", ai=False, scopes=True)
     assert "- **login:** Stop crash (a1)\n- Typo (b2)" in text and "- **api:** New address (c3)" in text
     assert "**" not in write_changelog(commits, "v2", ai=False)
+
+
+def test_issue_numbers_are_linked_on_github_only():
+    text = "- Stop crash (#12) (a1)\n- Colour &#39; abc#5"
+    linked = changelog.add_links(text, [("a1", "x")], "https://github.com/me/app")
+    assert "([#12](https://github.com/me/app/issues/12))" in linked and linked.endswith("&#39; abc#5")
+    assert "issues" not in changelog.add_links(text, [("a1", "x")], "https://git.example.com/me/app")

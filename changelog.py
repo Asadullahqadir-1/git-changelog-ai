@@ -6,7 +6,7 @@ Add --only app to list only commits that changed that folder or file.
 Add --thanks to name everyone who took part.
 Add --users to leave out what users do not notice, such as tests and tidying.
 Add --scopes to start "fix(login): ..." with the word login.
-Add --links to link every commit to its page on GitHub, GitLab or a similar site."""
+Add --links to link every commit, and numbers such as #12, to its page on GitHub, GitLab or a similar site."""
 import os
 import re
 import subprocess
@@ -80,6 +80,9 @@ def web_address() -> str:
 def add_links(text: str, commits: list[tuple[str, str]], site: str) -> str:
     for name, _ in commits:
         text = text.replace(f" ({name})", f" ([{name}]({site}/commit/{name}))")
+    # GitHub opens the pull request if the number is not an issue. Other sites use different addresses.
+    if site.startswith("https://github.com/"):
+        text = re.sub(r"(?<![\w&/#\[])#(\d+)\b", rf"[#\1]({site}/issues/\1)", text)
     return text
 
 
