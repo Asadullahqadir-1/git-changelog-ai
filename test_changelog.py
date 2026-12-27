@@ -181,3 +181,8 @@ def test_issue_numbers_are_linked_on_github_only():
     linked = changelog.add_links(text, [("a1", "x")], "https://github.com/me/app")
     assert "([#12](https://github.com/me/app/issues/12))" in linked and linked.endswith("&#39; abc#5")
     assert "issues" not in changelog.add_links(text, [("a1", "x")], "https://git.example.com/me/app")
+
+
+def test_security_fixes_come_before_new_features():
+    text = write_changelog([("a1", "feat: search"), ("b2", "security: check the file type"), ("c3", "deps: update pillow")], "v2", ai=False)
+    assert text.index("### Security\n\n- Check the file type (b2)") < text.index("### New") < text.index("### Behind the scenes")

@@ -18,14 +18,14 @@ from pydantic import BaseModel
 
 from llm import ask_json, run_cli
 
-SECTIONS = {"breaking": "Breaking changes", "feature": "New", "fix": "Fixed", "other": "Behind the scenes"}
-PREFIXES = {"feat": "feature", "fix": "fix", "docs": "other", "chore": "other", "refactor": "other",
+SECTIONS = {"breaking": "Breaking changes", "security": "Security", "feature": "New", "fix": "Fixed", "other": "Behind the scenes"}
+PREFIXES = {"security": "security", "sec": "security", "deps": "other", "feat": "feature", "fix": "fix", "docs": "other", "chore": "other", "refactor": "other",
             "test": "other", "ci": "other", "build": "other", "style": "other", "perf": "feature"}
 
 
 class Entry(BaseModel):
     id: int
-    kind: Literal["breaking", "feature", "fix", "other"]
+    kind: Literal["breaking", "security", "feature", "fix", "other"]
     text: str
 
 
