@@ -153,3 +153,12 @@ def test_only_commits_in_one_folder(history):
     history("feat: new api", file="api/main.py")
     assert [s for _, s in read_commits("v1", "HEAD", "web")] == ["feat: new page"]
     assert len(read_commits("v1", "HEAD")) == 2
+
+
+def test_people_are_thanked_but_bots_are_not(history, monkeypatch, capsys):
+    for author, message in (("Ali", "fix: one"), ("Hina", "fix: two"), ("Hina", "fix: three"), ("dependabot[bot]", "chore: four")):
+        history(message, author)
+    assert changelog.people("v1", "HEAD") == ["Hina", "Ali"]
+    monkeypatch.setattr("sys.argv", ["changelog.py", "v1", "--no-ai", "--thanks"])
+    changelog.main()
+    assert capsys.readouterr().out.endswith("### Thanks\n\nHina, Ali\n")

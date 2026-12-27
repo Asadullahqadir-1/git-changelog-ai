@@ -21,6 +21,7 @@ python changelog.py v1.1          # up to now
 python changelog.py v1.0 v1.1 --save CHANGELOG.md
 python changelog.py v1.0 --only app     # only commits that changed the app folder
 python changelog.py v1.0 --links  # every entry links to its commit
+python changelog.py v1.0 --thanks       # names everyone who took part
 python changelog.py latest         # everything since the newest tag
 python changelog.py v1.0 --no-ai   # sorts by "feat:" and "fix:" only, no model needed
 ```

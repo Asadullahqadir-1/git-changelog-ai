@@ -3,6 +3,7 @@ Add --save CHANGELOG.md to put the new part at the top of that file.
 Add --no-ai to sort by prefixes such as "feat:" and "fix:" only, without a model.
 Use latest instead of FROM to start at the newest tag.
 Add --only app to list only commits that changed that folder or file.
+Add --thanks to name everyone who took part.
 Add --links to link every commit to its page on GitHub, GitLab or a similar site."""
 import os
 import re
@@ -45,6 +46,14 @@ def read_commits(start: str, end: str, place: str = "") -> list[tuple[str, str]]
         if undone and undone[1] in present and full not in cancelled:
             cancelled |= {full, undone[1]}
     return [(name, mark_breaking(subject, body)) for full, name, subject, body in records if full not in cancelled]
+
+
+def people(start: str, end: str) -> list[str]:
+    """Everyone who wrote a commit, in the order of their number of commits. Bots are left out."""
+    result = subprocess.run(["git", "shortlog", "-sn", "--no-merges", f"{start}..{end}", "--"],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    names = [line.split("\t", 1)[1].strip() for line in result.stdout.splitlines() if "\t" in line]
+    return [name for name in names if not name.endswith("[bot]")]
 
 
 def latest_tag(end: str) -> str:
@@ -123,7 +132,7 @@ def add_to(old: str, new: str) -> str:
 
 
 def main():
-    args, output = [a for a in sys.argv[1:] if a not in ("--no-ai", "--links")], None
+    args, output = [a for a in sys.argv[1:] if a not in ("--no-ai", "--links", "--thanks")], None
     if len(args) > 2 and args[-2] == "--save":
         args, output = args[:-2], Path(args[-1])
     place = ""
@@ -147,6 +156,8 @@ def main():
     text = write_changelog(commits, title, ai="--no-ai" not in sys.argv)
     if site:
         text = add_links(text, commits, site)
+    if "--thanks" in sys.argv and (names := people(start, end)):
+        text += "\n\n### Thanks\n\n" + ", ".join(names)
     if output:
         new = output.with_suffix(".tmp")
         new.write_text(add_to(old, text), encoding="utf-8")
