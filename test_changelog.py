@@ -167,3 +167,10 @@ def test_people_are_thanked_but_bots_are_not(history, monkeypatch, capsys):
 def test_internal_work_is_counted_but_not_listed():
     text = write_changelog([("a1", "feat: search"), ("b2", "test: more tests"), ("c3", "chore: tidy")], "v2", ai=False, users=True)
     assert text == "## v2\n\n### New\n\n- Search (a1)\n\n2 internal change(s) are not listed."
+
+
+def test_scopes_are_kept_when_asked():
+    commits = [("a1", "fix(login): stop crash"), ("b2", "fix: typo"), ("c3", "feat( api )!: new address")]
+    text = write_changelog(commits, "v2", ai=False, scopes=True)
+    assert "- **login:** Stop crash (a1)\n- Typo (b2)" in text and "- **api:** New address (c3)" in text
+    assert "**" not in write_changelog(commits, "v2", ai=False)
