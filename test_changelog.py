@@ -193,3 +193,16 @@ def test_breaking_changes_without_a_known_prefix_are_listed():
     text = write_changelog(commits, "v2", ai=False, users=True)
     assert "### Breaking changes" in text and "- Drop Python 3.9 (a1)" in text and "- Remove login (b2)" in text
     assert changelog.mark_breaking("feat!: x", "BREAKING CHANGE: y") == "feat!: x"
+
+
+def test_thanks_only_those_who_changed_the_folder(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    git = lambda who, *a: subprocess.run(["git", "-c", f"user.name={who}", "-c", "user.email=t@example.com", *a], check=True, capture_output=True)
+    git("Ali", "init")
+    git("Ali", "commit", "--allow-empty", "-m", "first")
+    for who, folder in (("Ali", "app"), ("Hina", "docs")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "a.txt").write_text("x")
+        git(who, "add", ".")
+        git(who, "commit", "-m", "work")
+    assert changelog.people("HEAD~2", "HEAD", "app") == ["Ali"]

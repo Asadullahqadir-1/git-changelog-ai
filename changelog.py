@@ -50,9 +50,9 @@ def read_commits(start: str, end: str, place: str = "") -> list[tuple[str, str]]
     return [(name, mark_breaking(subject, body)) for full, name, subject, body in records if full not in cancelled]
 
 
-def people(start: str, end: str) -> list[str]:
+def people(start: str, end: str, place: str = "") -> list[str]:
     """Everyone who wrote a commit, in the order of their number of commits. Bots are left out."""
-    result = subprocess.run(["git", "shortlog", "-sn", "--no-merges", f"{start}..{end}", "--"],
+    result = subprocess.run(["git", "shortlog", "-sn", "--no-merges", f"{start}..{end}", "--", *([f":(top){place}"] if place else [])],
                             capture_output=True, text=True, encoding="utf-8", errors="replace")
     names = [line.split("\t", 1)[1].strip() for line in result.stdout.splitlines() if "\t" in line]
     return [name for name in names if not name.endswith("[bot]")]
@@ -169,7 +169,7 @@ def main():
     text = write_changelog(commits, title, ai="--no-ai" not in sys.argv, users="--users" in sys.argv, scopes="--scopes" in sys.argv)
     if site:
         text = add_links(text, commits, site)
-    if "--thanks" in sys.argv and (names := people(start, end)):
+    if "--thanks" in sys.argv and (names := people(start, end, place)):
         text += "\n\n### Thanks\n\n" + ", ".join(names)
     if output:
         new = output.with_suffix(".tmp")
