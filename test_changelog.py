@@ -186,3 +186,10 @@ def test_issue_numbers_are_linked_on_github_only():
 def test_security_fixes_come_before_new_features():
     text = write_changelog([("a1", "feat: search"), ("b2", "security: check the file type"), ("c3", "deps: update pillow")], "v2", ai=False)
     assert text.index("### Security\n\n- Check the file type (b2)") < text.index("### New") < text.index("### Behind the scenes")
+
+
+def test_breaking_changes_without_a_known_prefix_are_listed():
+    commits = [("a1", changelog.mark_breaking("Drop Python 3.9", "BREAKING CHANGE: needs 3.11")), ("b2", "api!: remove login")]
+    text = write_changelog(commits, "v2", ai=False, users=True)
+    assert "### Breaking changes" in text and "- Drop Python 3.9 (a1)" in text and "- Remove login (b2)" in text
+    assert changelog.mark_breaking("feat!: x", "BREAKING CHANGE: y") == "feat!: x"

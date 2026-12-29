@@ -88,10 +88,10 @@ def add_links(text: str, commits: list[tuple[str, str]], site: str) -> str:
 
 def mark_breaking(subject: str, body: str) -> str:
     """The standard also allows a "BREAKING CHANGE:" line in the message body. Move that mark to the subject."""
-    m = re.match(r"(\w+(?:\([^)]*\))?):", subject)
-    if m and re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE):
-        return subject[:m.end() - 1] + "!" + subject[m.end() - 1:]
-    return subject
+    if not re.search(r"^BREAKING[ -]CHANGE:", body, re.MULTILINE) or re.match(r"\w+(?:\([^)]*\))?!:", subject):
+        return subject
+    m = re.match(r"\w+(?:\([^)]*\))?:", subject)
+    return f"{subject[:m.end() - 1]}!{subject[m.end() - 1:]}" if m else f"breaking!: {subject}"
 
 
 def scope(subject: str) -> str:
@@ -102,7 +102,7 @@ def scope(subject: str) -> str:
 def from_prefix(subject: str) -> tuple[str, str] | None:
     """Commits written as 'feat: ...' or 'fix(login): ...' already say what they are."""
     m = re.match(r"(\w+)(?:\([^)]*\))?(!)?: *(.+)", subject)
-    if not m or m[1].lower() not in PREFIXES:
+    if not m or (m[1].lower() not in PREFIXES and not m[2]):
         return None
     return ("breaking" if m[2] else PREFIXES[m[1].lower()]), m[3][0].upper() + m[3][1:]
 
