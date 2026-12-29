@@ -28,6 +28,7 @@ python changelog.py v1.0 --thanks       # names everyone who took part
 python changelog.py v1.0 --users        # leaves out tests, tidying and other internal work
 python changelog.py v1.0 --scopes       # "fix(login): stop crash" becomes "login: Stop crash"
 python changelog.py latest         # everything since the newest tag
+python changelog.py latest --next  # which version number should come next, no model needed
 python changelog.py v1.0 --no-ai   # sorts by "feat:" and "fix:" only, no model needed
 ```
 

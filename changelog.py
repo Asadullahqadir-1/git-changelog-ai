@@ -6,6 +6,7 @@ Add --only app to list only commits that changed that folder or file.
 Add --thanks to name everyone who took part.
 Add --users to leave out what users do not notice, such as tests and tidying.
 Add --scopes to start "fix(login): ..." with the word login.
+Add --next to see which version number should come next, worked out from "feat:", "fix:" and "!".
 Add --links to link every commit, and numbers such as #12, to its page on GitHub, GitLab or a similar site."""
 import os
 import re
@@ -135,6 +136,23 @@ def write_changelog(commits: list[tuple[str, str]], title: str, ai: bool = True,
     return "\n".join(lines)
 
 
+def next_version(tag: str, subjects: list[str]) -> str:
+    """Semantic versioning: a breaking change raises the first number, a feature the second, anything else the third.
+    Before 1.0 a breaking change raises the second number."""
+    m = re.fullmatch(r"(v?)(\d+)\.(\d+)(?:\.(\d+))?", tag)
+    if not m:
+        raise ValueError(f"--next needs to start from a version such as v1.2.0, not {tag}.")
+    major, minor, patch = (int(n or 0) for n in m.groups()[1:])
+    breaking = any((from_prefix(s) or ("",))[0] == "breaking" for s in subjects)
+    if breaking and major:
+        major, minor, patch = major + 1, 0, 0
+    elif breaking or any(re.match(r"feat(\(|:)", s, re.IGNORECASE) for s in subjects):
+        minor, patch = minor + 1, 0
+    else:
+        patch += 1
+    return f"{m[1]}{major}.{minor}.{patch}"
+
+
 def add_to(old: str, new: str) -> str:
     """Put the new part above the older versions, below any title and introduction."""
     if not old.strip():
@@ -145,7 +163,7 @@ def add_to(old: str, new: str) -> str:
 
 
 def main():
-    args, output = [a for a in sys.argv[1:] if a not in ("--no-ai", "--links", "--thanks", "--users", "--scopes")], None
+    args, output = [a for a in sys.argv[1:] if a not in ("--no-ai", "--links", "--thanks", "--users", "--scopes", "--next")], None
     if len(args) > 2 and args[-2] == "--save":
         args, output = args[:-2], Path(args[-1])
     place = ""
@@ -162,6 +180,9 @@ def main():
     commits = read_commits(start, end, place)
     if not commits:
         raise ValueError("There are no commits in that range.")
+    if "--next" in sys.argv:
+        print(next_version(start, [subject for _, subject in commits]))
+        return
     title = end if end != "HEAD" else f"Changes since {start}"
     old = output.read_text(encoding="utf-8") if output and output.exists() else ""
     if f"## {title}" in old.splitlines():

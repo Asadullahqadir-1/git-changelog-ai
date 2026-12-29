@@ -206,3 +206,12 @@ def test_thanks_only_those_who_changed_the_folder(tmp_path, monkeypatch):
         git(who, "add", ".")
         git(who, "commit", "-m", "work")
     assert changelog.people("HEAD~2", "HEAD", "app") == ["Ali"]
+
+
+def test_next_version():
+    suggest = changelog.next_version
+    assert suggest("v1.2.3", ["fix: a", "tidy"]) == "v1.2.4"
+    assert suggest("v1.2.3", ["fix: a", "feat(login): b"]) == "v1.3.0"
+    assert suggest("1.2", ["feat!: a"]) == "2.0.0" and suggest("v0.4.1", ["feat!: a"]) == "v0.5.0"
+    with pytest.raises(ValueError, match="--next"):
+        suggest("main", ["fix: a"])
